@@ -7,6 +7,7 @@ from app.schemas.assessment import (
     AssessmentResponseSchema,
     NormalizedAssessmentResponseSchema,
     QuestionnaireResponseSchema,
+    RecommendationsResponseSchema,
     ScoringResponseSchema,
 )
 from app.services.assessment_service import (
@@ -16,6 +17,7 @@ from app.services.assessment_service import (
     get_questionnaire_data,
 )
 from app.services.normalization_service import normalize_assessment_responses
+from app.services.recommendation_service import generate_recommendations
 from app.services.scoring_service import calculate_assessment_risk
 
 router = APIRouter(tags=["assessments"])
@@ -164,4 +166,40 @@ def score_assessment(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to score assessment at this time.",
+        )
+
+
+@router.post(
+    "/assessments/{assessment_id}/recommendations",
+    response_model=RecommendationsResponseSchema,
+    summary="Generate prioritized privacy recommendations for a saved assessment",
+)
+def get_assessment_recommendations(
+    assessment_id: str,
+    db: Session = Depends(get_db),
+) -> RecommendationsResponseSchema:
+    """Retrieve a saved assessment, normalize and score it, and return recommendations."""
+    assessment = get_assessment_by_id(db, assessment_id)
+    if assessment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found.",
+        )
+    try:
+        normalized = normalize_assessment_responses(
+            assessment.responses,
+            assessment_id=assessment.id,
+        )
+        scored = calculate_assessment_risk(normalized)
+        recs = generate_recommendations(normalized, scored)
+        return RecommendationsResponseSchema(**recs)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to generate recommendations at this time.",
         )

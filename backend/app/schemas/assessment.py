@@ -95,3 +95,31 @@ class ScoringResponseSchema(BaseModel):
     unknown_answer_count: int
     total_questions: int
     explanation: str
+
+
+class RecommendationItemSchema(BaseModel):
+    recommendation_id: str
+    question_id: str
+    category: str
+    title: str
+    explanation: str
+    priority: str
+    actions: list[str]
+    checklist_item_id: str
+
+
+class ChecklistItemSchema(BaseModel):
+    id: str
+    question_id: str
+    category: str
+    priority: str
+    action: str
+
+
+class RecommendationsResponseSchema(BaseModel):
+    assessment_id: str | None = None
+    overall_score: int
+    risk_level: str
+    total_recommendations: int
+    recommendations: list[RecommendationItemSchema]
+    checklist: list[ChecklistItemSchema]
