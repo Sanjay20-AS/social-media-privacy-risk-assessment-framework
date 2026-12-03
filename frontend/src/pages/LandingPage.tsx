@@ -4,15 +4,22 @@ import { PrivacyChecklist } from "../components/PrivacyChecklist";
 import { Questionnaire } from "../components/Questionnaire";
 import { RecommendationList } from "../components/RecommendationList";
 import { RiskOverviewCard } from "../components/RiskOverviewCard";
+import { SyntheticAnalyticsPanel } from "../components/SyntheticAnalyticsPanel";
 import { apiService } from "../services/api";
 import type {
   AssessmentRecord,
   RecommendationsResponse,
   ScoringResponse,
+  SyntheticAnalyticsResponse,
 } from "../types/assessment";
 import type { HealthResponse } from "../types/health";
 
-type NavTab = "dashboard" | "assessment" | "recommendations" | "checklist";
+type NavTab =
+  | "dashboard"
+  | "assessment"
+  | "recommendations"
+  | "checklist"
+  | "analytics";
 
 export function LandingPage() {
   const [activeTab, setActiveTab] = useState<NavTab>("assessment");
@@ -28,6 +35,17 @@ export function LandingPage() {
   const [completedChecklist, setCompletedChecklist] = useState<
     Record<string, boolean>
   >({});
+  const [downloadingFormat, setDownloadingFormat] = useState<
+    "pdf" | "json" | null
+  >(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
+
+  const [analytics, setAnalytics] =
+    useState<SyntheticAnalyticsResponse | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState<boolean>(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+
   const requestEpochRef = useRef(0);
 
   useEffect(() => {
@@ -95,6 +113,62 @@ export function LandingPage() {
     setCompletedChecklist({});
     setResultsError(null);
     setResultsLoading(false);
+    setDownloadError(null);
+    setDownloadSuccess(null);
+  };
+
+  const loadSyntheticAnalytics = useCallback(async () => {
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+    try {
+      const data = await apiService.getSyntheticAnalytics();
+      setAnalytics(data);
+    } catch (err: unknown) {
+      setAnalyticsError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load synthetic analytics."
+      );
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === "analytics" && !analytics && !analyticsLoading) {
+      void loadSyntheticAnalytics();
+    }
+  }, [activeTab, analytics, analyticsLoading, loadSyntheticAnalytics]);
+
+  const handleDownloadReport = async (format: "pdf" | "json") => {
+    if (!assessmentId || downloadingFormat) return;
+    setDownloadingFormat(format);
+    setDownloadError(null);
+    setDownloadSuccess(null);
+    try {
+      const blob =
+        format === "pdf"
+          ? await apiService.downloadPdfReport(assessmentId)
+          : await apiService.downloadJsonReport(assessmentId);
+      const filename = `privacy_assessment_${assessmentId}.${format}`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDownloadSuccess(`Downloaded ${filename}`);
+    } catch (err: unknown) {
+      setDownloadError(
+        err instanceof Error
+          ? err.message
+          : `Failed to download ${format.toUpperCase()} report.`
+      );
+    } finally {
+      setDownloadingFormat(null);
+    }
   };
 
   const handleToggleChecklist = (itemId: string) => {
@@ -197,6 +271,13 @@ export function LandingPage() {
           >
             Privacy Checklist
           </button>
+          <button
+            type="button"
+            className={`nav-btn ${activeTab === "analytics" ? "active" : ""}`}
+            onClick={() => setActiveTab("analytics")}
+          >
+            Synthetic Analytics
+          </button>
         </nav>
 
         <div className="sidebar-status">
@@ -231,6 +312,44 @@ export function LandingPage() {
             {assessmentId && renderLoadingOrError()}
             {assessmentId && !resultsLoading && !resultsError && scoring && (
               <div className="dash-grid">
+                <section className="dash-card" aria-label="Report Exports">
+                  <div className="dash-card-header">
+                    <h2>Export Assessment Report</h2>
+                    <span className="dash-meta">PDF &amp; JSON</span>
+                  </div>
+                  {downloadError && (
+                    <div className="alert alert-error" role="alert">
+                      {downloadError}
+                    </div>
+                  )}
+                  {downloadSuccess && (
+                    <div className="alert alert-success" role="status">
+                      {downloadSuccess}
+                    </div>
+                  )}
+                  <div className="nav-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => void handleDownloadReport("pdf")}
+                      disabled={downloadingFormat !== null}
+                    >
+                      {downloadingFormat === "pdf"
+                        ? "Generating PDF..."
+                        : "Download PDF Report"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => void handleDownloadReport("json")}
+                      disabled={downloadingFormat !== null}
+                    >
+                      {downloadingFormat === "json"
+                        ? "Generating JSON..."
+                        : "Download JSON Report"}
+                    </button>
+                  </div>
+                </section>
                 <RiskOverviewCard scoring={scoring} />
                 <CategoryRiskChart scoring={scoring} />
               </div>
@@ -268,6 +387,15 @@ export function LandingPage() {
                 />
               )}
           </>
+        )}
+
+        {activeTab === "analytics" && (
+          <SyntheticAnalyticsPanel
+            analytics={analytics}
+            loading={analyticsLoading}
+            error={analyticsError}
+            onRetry={() => void loadSyntheticAnalytics()}
+          />
         )}
       </main>
     </div>

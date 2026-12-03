@@ -4,6 +4,7 @@ import type {
   QuestionnaireResponse,
   RecommendationsResponse,
   ScoringResponse,
+  SyntheticAnalyticsResponse,
 } from "../types/assessment";
 import type { HealthResponse } from "../types/health";
 
@@ -65,4 +66,24 @@ export const apiService = {
         method: "POST",
       }
     ),
+  downloadPdfReport: async (id: string): Promise<Blob> => {
+    const response = await fetch(
+      `${API_BASE_URL}/api/assessments/${encodeURIComponent(id)}/report/pdf`
+    );
+    if (!response.ok) {
+      throw new Error(`PDF download failed with status ${response.status}`);
+    }
+    return response.blob();
+  },
+  downloadJsonReport: async (id: string): Promise<Blob> => {
+    const response = await fetch(
+      `${API_BASE_URL}/api/assessments/${encodeURIComponent(id)}/report/json`
+    );
+    if (!response.ok) {
+      throw new Error(`JSON download failed with status ${response.status}`);
+    }
+    return response.blob();
+  },
+  getSyntheticAnalytics: () =>
+    request<SyntheticAnalyticsResponse>("/api/analytics/synthetic"),
 };

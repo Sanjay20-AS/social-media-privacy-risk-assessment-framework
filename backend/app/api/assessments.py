@@ -1,3 +1,5 @@
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
@@ -18,6 +20,7 @@ from app.services.assessment_service import (
 )
 from app.services.normalization_service import normalize_assessment_responses
 from app.services.recommendation_service import generate_recommendations
+from app.services.report_service import build_json_report, build_pdf_report
 from app.services.scoring_service import calculate_assessment_risk
 
 router = APIRouter(tags=["assessments"])
@@ -202,4 +205,93 @@ def get_assessment_recommendations(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to generate recommendations at this time.",
+        )
+
+
+@router.get(
+    "/assessments/{assessment_id}/report/pdf",
+    summary="Download PDF report for a saved privacy assessment",
+)
+def download_pdf_report(
+    assessment_id: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    """Generate and return a downloadable PDF report for an existing assessment."""
+    assessment = get_assessment_by_id(db, assessment_id)
+    if assessment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found.",
+        )
+    try:
+        normalized = normalize_assessment_responses(
+            assessment.responses,
+            assessment_id=assessment.id,
+        )
+        scored = calculate_assessment_risk(normalized)
+        recs = generate_recommendations(normalized, scored)
+        pdf_bytes = build_pdf_report(
+            assessment_id=assessment.id,
+            created_at=assessment.created_at,
+            normalized=normalized,
+            scoring=scored,
+            recommendations_data=recs,
+        )
+        filename = f"privacy_assessment_{assessment.id}.pdf"
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+            },
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to generate PDF report at this time.",
+        )
+
+
+@router.get(
+    "/assessments/{assessment_id}/report/json",
+    summary="Download JSON report for a saved privacy assessment",
+)
+def download_json_report(
+    assessment_id: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    """Generate and return a downloadable JSON report for an existing assessment."""
+    assessment = get_assessment_by_id(db, assessment_id)
+    if assessment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found.",
+        )
+    try:
+        normalized = normalize_assessment_responses(
+            assessment.responses,
+            assessment_id=assessment.id,
+        )
+        scored = calculate_assessment_risk(normalized)
+        recs = generate_recommendations(normalized, scored)
+        report_payload = build_json_report(
+            assessment_id=assessment.id,
+            created_at=assessment.created_at,
+            original_responses=assessment.responses,
+            normalized=normalized,
+            scoring=scored,
+            recommendations_data=recs,
+        )
+        filename = f"privacy_assessment_{assessment.id}.json"
+        return Response(
+            content=json.dumps(report_payload, indent=2),
+            media_type="application/json",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+            },
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to generate JSON report at this time.",
         )

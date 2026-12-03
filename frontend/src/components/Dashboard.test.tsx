@@ -318,4 +318,97 @@ describe("Phase 6 Dashboard Components & Integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dashboard" }));
     expect(await screen.findByText("No Assessment Selected")).toBeInTheDocument();
   });
+
+  it("handles PDF and JSON report downloads and download errors", async () => {
+    vi.spyOn(apiService, "getHealth").mockResolvedValue({
+      status: "ok",
+      service: "Social Media Privacy Risk Assessment Framework",
+      environment: "development",
+      database: "connected",
+    });
+    vi.spyOn(apiService, "getQuestionnaire").mockResolvedValue(mockQuestionnaire);
+    vi.spyOn(apiService, "submitAssessment").mockResolvedValue({
+      id: "assess-exp-1",
+      created_at: "2026-12-03T13:00:00Z",
+      responses: { q1: "Yes" },
+    });
+    vi.spyOn(apiService, "scoreAssessment").mockResolvedValue(mockScoring);
+    vi.spyOn(apiService, "getRecommendations").mockResolvedValue(mockRecs);
+    vi.spyOn(apiService, "downloadPdfReport").mockResolvedValue(
+      new Blob(["%PDF-1.4"], { type: "application/pdf" })
+    );
+    vi.spyOn(apiService, "downloadJsonReport").mockRejectedValue(
+      new Error("JSON export unavailable")
+    );
+
+    const createObjectURL = vi.fn(() => "blob:mock-url");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, writable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: revokeObjectURL, writable: true });
+
+    render(<LandingPage />);
+    expect(await screen.findByText("Section A — Profile")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Yes"));
+    fireEvent.click(screen.getByRole("button", { name: /Review Answers/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Submit Assessment/i }));
+
+    expect(await screen.findByText("Export Assessment Report")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Download PDF Report/i }));
+    expect(
+      await screen.findByText(/Downloaded privacy_assessment_assess-exp-1\.pdf/i)
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Download JSON Report/i }));
+    expect(
+      await screen.findByText(/JSON export unavailable/i)
+    ).toBeInTheDocument();
+  });
+
+  it("displays synthetic analytics with explicit demonstration disclaimer", async () => {
+    vi.spyOn(apiService, "getHealth").mockResolvedValue({
+      status: "ok",
+      service: "Social Media Privacy Risk Assessment Framework",
+      environment: "development",
+      database: "connected",
+    });
+    vi.spyOn(apiService, "getQuestionnaire").mockResolvedValue(mockQuestionnaire);
+    vi.spyOn(apiService, "getSyntheticAnalytics").mockResolvedValue({
+      data_label: "Synthetic Demonstration Data",
+      disclaimer:
+        "All analytics shown here are synthetic demonstration data and do not represent actual user assessments.",
+      simulated_assessment_count: 120,
+      simulated_average_score: 43.5,
+      risk_level_distribution: { LOW: 24, MODERATE: 42, HIGH: 39, CRITICAL: 15 },
+      category_average_scores: {
+        profile_visibility: 48.0,
+        personal_information_exposure: 41.25,
+        contact_location_exposure: 38.5,
+        social_interaction_controls: 44.0,
+        third_party_access: 52.5,
+        authentication_security: 36.0,
+        suspicious_activity_awareness: 46.5,
+        historical_content_exposure: 51.0,
+      },
+      common_weaknesses: [
+        {
+          question_id: "q11",
+          indicator: "Third-party application access",
+          affected_percentage: 52.5,
+        },
+      ],
+    });
+
+    render(<LandingPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Synthetic Analytics" }));
+
+    expect(await screen.findByText("Aggregate Privacy Analytics")).toBeInTheDocument();
+    expect(screen.getByText("Synthetic Demonstration Data")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /All analytics shown here are synthetic demonstration data and do not represent actual user assessments\./i
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText("120")).toBeInTheDocument();
+  });
 });

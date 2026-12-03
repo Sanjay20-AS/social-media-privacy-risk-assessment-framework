@@ -89,3 +89,19 @@ export const CATEGORY_LABELS: Record<string, string> = {
   suspicious_activity_awareness: "Suspicious Activity Awareness",
   historical_content_exposure: "Historical Content Exposure",
 };
+
+export interface CommonWeakness {
+  question_id: string;
+  indicator: string;
+  affected_percentage: number;
+}
+
+export interface SyntheticAnalyticsResponse {
+  data_label: string;
+  disclaimer: string;
+  simulated_assessment_count: number;
+  simulated_average_score: number;
+  risk_level_distribution: Record<string, number>;
+  category_average_scores: Record<string, number>;
+  common_weaknesses: CommonWeakness[];
+}

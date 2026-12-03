@@ -123,3 +123,19 @@ class RecommendationsResponseSchema(BaseModel):
     total_recommendations: int
     recommendations: list[RecommendationItemSchema]
     checklist: list[ChecklistItemSchema]
+
+
+class CommonWeaknessSchema(BaseModel):
+    question_id: str
+    indicator: str
+    affected_percentage: float
+
+
+class SyntheticAnalyticsResponseSchema(BaseModel):
+    data_label: str
+    disclaimer: str
+    simulated_assessment_count: int
+    simulated_average_score: float
+    risk_level_distribution: dict[str, int]
+    category_average_scores: dict[str, float]
+    common_weaknesses: list[CommonWeaknessSchema]
