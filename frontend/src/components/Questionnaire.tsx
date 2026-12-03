@@ -7,7 +7,15 @@ import type {
   QuestionnaireResponse,
 } from "../types/assessment";
 
-export function Questionnaire() {
+interface QuestionnaireProps {
+  onAssessmentCompleted?: (record: AssessmentRecord) => void;
+  onAssessmentDeleted?: (id: string) => void;
+}
+
+export function Questionnaire({
+  onAssessmentCompleted,
+  onAssessmentDeleted,
+}: QuestionnaireProps = {}) {
   const [data, setData] = useState<QuestionnaireResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -71,11 +79,13 @@ export function Questionnaire() {
     setDeleteError(null);
     try {
       await apiService.deleteAssessment(submittedRecord.id);
+      const deletedId = submittedRecord.id;
       setDeletedMessage(
-        `Assessment ${submittedRecord.id} has been permanently deleted.`
+        `Assessment ${deletedId} has been permanently deleted.`
       );
       setSubmittedRecord(null);
       setConfirmDelete(false);
+      onAssessmentDeleted?.(deletedId);
     } catch (err: unknown) {
       setDeleteError(
         err instanceof Error ? err.message : "Failed to delete assessment."
@@ -243,6 +253,7 @@ export function Questionnaire() {
     try {
       const record = await apiService.submitAssessment(responses);
       setSubmittedRecord(record);
+      onAssessmentCompleted?.(record);
     } catch (err: unknown) {
       setSubmitError(
         err instanceof Error ? err.message : "Failed to submit assessment."

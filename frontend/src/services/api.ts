@@ -2,6 +2,8 @@ import type {
   AnswerOption,
   AssessmentRecord,
   QuestionnaireResponse,
+  RecommendationsResponse,
+  ScoringResponse,
 } from "../types/assessment";
 import type { HealthResponse } from "../types/health";
 
@@ -52,4 +54,15 @@ export const apiService = {
     request<void>(`/api/assessments/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+  scoreAssessment: (id: string) =>
+    request<ScoringResponse>(`/api/assessments/${encodeURIComponent(id)}/score`, {
+      method: "POST",
+    }),
+  getRecommendations: (id: string) =>
+    request<RecommendationsResponse>(
+      `/api/assessments/${encodeURIComponent(id)}/recommendations`,
+      {
+        method: "POST",
+      }
+    ),
 };
