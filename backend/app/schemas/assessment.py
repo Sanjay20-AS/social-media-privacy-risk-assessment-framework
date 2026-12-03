@@ -68,3 +68,10 @@ class AssessmentResponseSchema(BaseModel):
     id: str
     created_at: datetime
     responses: dict[str, str]
+
+
+class NormalizedAssessmentResponseSchema(BaseModel):
+    assessment_id: str | None = None
+    categories: dict[str, dict[str, str]]
+    normalized_responses: dict[str, str]
+    total_questions: int

@@ -5,6 +5,7 @@ from app.database.session import get_db
 from app.schemas.assessment import (
     AssessmentCreateRequest,
     AssessmentResponseSchema,
+    NormalizedAssessmentResponseSchema,
     QuestionnaireResponseSchema,
 )
 from app.services.assessment_service import (
@@ -13,6 +14,7 @@ from app.services.assessment_service import (
     get_assessment_by_id,
     get_questionnaire_data,
 )
+from app.services.normalization_service import normalize_assessment_responses
 
 router = APIRouter(tags=["assessments"])
 
@@ -92,3 +94,37 @@ def delete_assessment(
             detail="Assessment not found.",
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/assessments/{assessment_id}/normalize",
+    response_model=NormalizedAssessmentResponseSchema,
+    summary="Normalize a saved privacy assessment",
+)
+def normalize_assessment(
+    assessment_id: str,
+    db: Session = Depends(get_db),
+) -> NormalizedAssessmentResponseSchema:
+    """Retrieve a saved assessment and return its normalized feature representation."""
+    assessment = get_assessment_by_id(db, assessment_id)
+    if assessment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found.",
+        )
+    try:
+        normalized = normalize_assessment_responses(
+            assessment.responses,
+            assessment_id=assessment.id,
+        )
+        return NormalizedAssessmentResponseSchema(**normalized)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to normalize assessment at this time.",
+        )

@@ -187,6 +187,7 @@ Then open `http://localhost:5173` in your browser.
 - **Phase 2:** Permanent assessment deletion endpoint (`DELETE /api/assessments/{assessment_id}`): returns `204 No Content` on success or `404 Not Found` for an unknown assessment ID. Deletion is permanent.
 - **Phase 2:** Accessible React questionnaire UI with section navigation, progress bar, review screen, submission confirmation, and permanent deletion confirmation
 - **Phase 2:** Automated Pytest backend suite and Vitest frontend suite
+- **Phase 3:** Privacy feature normalization (`POST /api/assessments/{assessment_id}/normalize`) converting `Yes`/`No`/`Not Sure` to `yes`/`no`/`unknown` and grouping `q1`–`q20` into eight categories (`profile_visibility`, `personal_information_exposure`, `contact_location_exposure`, `social_interaction_controls`, `third_party_access`, `authentication_security`, `suspicious_activity_awareness`, `historical_content_exposure`). Normalization does not calculate risk scores or modify stored records.
 
 > **Disclaimer:** This is a self-reported educational assessment, not a guarantee of account compromise or safety. This local educational application has no authentication or multi-user ownership controls; anyone with an assessment ID who can access the API can retrieve or delete that assessment.
 
