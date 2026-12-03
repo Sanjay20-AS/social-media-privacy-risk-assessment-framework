@@ -1,0 +1,70 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.core.questionnaire import ALLOWED_ANSWERS, EXPECTED_QUESTION_IDS
+
+
+class SectionSchema(BaseModel):
+    id: str
+    title: str
+
+
+class QuestionSchema(BaseModel):
+    id: str
+    number: int
+    section_id: str
+    indicator: str
+    question: str
+    explanation: str
+    options: list[str]
+
+
+class QuestionnaireResponseSchema(BaseModel):
+    sections: list[SectionSchema]
+    questions: list[QuestionSchema]
+    total_questions: int
+
+
+class AssessmentCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    responses: dict[str, str] = Field(
+        ...,
+        description="Mapping of question ID (q1..q20) to categorical answer (Yes, No, Not Sure).",
+    )
+
+    @field_validator("responses")
+    @classmethod
+    def validate_responses(cls, value: dict[str, str]) -> dict[str, str]:
+        if not value:
+            raise ValueError("Responses cannot be empty.")
+
+        provided_ids = set(value.keys())
+        missing = sorted(EXPECTED_QUESTION_IDS - provided_ids)
+        if missing:
+            raise ValueError(f"Missing answers for question IDs: {', '.join(missing)}")
+
+        unexpected = sorted(provided_ids - EXPECTED_QUESTION_IDS)
+        if unexpected:
+            raise ValueError(f"Unexpected question IDs: {', '.join(unexpected)}")
+
+        allowed = set(ALLOWED_ANSWERS)
+        invalid_answers = [
+            f"{qid}={ans!r}" for qid, ans in value.items() if ans not in allowed
+        ]
+        if invalid_answers:
+            raise ValueError(
+                f"Invalid answer values ({', '.join(invalid_answers)}). "
+                f"Allowed values: {', '.join(ALLOWED_ANSWERS)}."
+            )
+
+        return value
+
+
+class AssessmentResponseSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    created_at: datetime
+    responses: dict[str, str]

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Questionnaire } from "../components/Questionnaire";
 import { apiService } from "../services/api";
 import type { HealthResponse } from "../types/health";
 
@@ -35,7 +36,9 @@ export function LandingPage() {
   return (
     <main className="container">
       <section className="card">
-        <span className="badge">Phase 1 · Architecture &amp; Initialization</span>
+        <span className="badge">
+          Phase 2 · Privacy Self-Assessment Questionnaire
+        </span>
         <h1>Social Media Privacy Risk Assessment Framework</h1>
         <p className="subtitle">
           A defensive, educational self-assessment framework for evaluating
@@ -63,6 +66,8 @@ export function LandingPage() {
             </ul>
           )}
         </div>
+
+        <Questionnaire />
       </section>
     </main>
   );

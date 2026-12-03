@@ -1,3 +1,8 @@
+import type {
+  AnswerOption,
+  AssessmentRecord,
+  QuestionnaireResponse,
+} from "../types/assessment";
 import type { HealthResponse } from "../types/health";
 
 const API_BASE_URL =
@@ -14,7 +19,20 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
-    throw new Error(`API request failed with status ${response.status}`);
+    let detail = `API request failed with status ${response.status}`;
+    try {
+      const errBody = (await response.json()) as { detail?: unknown };
+      if (typeof errBody.detail === "string") {
+        detail = errBody.detail;
+      }
+    } catch {
+      // Ignore JSON parse errors on non-JSON error responses
+    }
+    throw new Error(detail);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
   }
 
   return response.json() as Promise<T>;
@@ -22,4 +40,16 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 export const apiService = {
   getHealth: () => request<HealthResponse>("/api/health"),
+  getQuestionnaire: () => request<QuestionnaireResponse>("/api/questionnaire"),
+  submitAssessment: (responses: Record<string, AnswerOption>) =>
+    request<AssessmentRecord>("/api/assessments", {
+      method: "POST",
+      body: JSON.stringify({ responses }),
+    }),
+  getAssessment: (id: string) =>
+    request<AssessmentRecord>(`/api/assessments/${encodeURIComponent(id)}`),
+  deleteAssessment: (id: string) =>
+    request<void>(`/api/assessments/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
 };

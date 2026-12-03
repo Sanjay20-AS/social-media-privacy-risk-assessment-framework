@@ -174,19 +174,33 @@ Then open `http://localhost:5173` in your browser.
 
 ---
 
-## 11. Current Phase 1 Scope & Future Features
+## 11. Current Scope (Phase 1 & Phase 2) & Future Features
 
-### Implemented in Phase 1
+### Implemented in Phase 1 & Phase 2
 - Modular `frontend/` and `backend/` project structure
 - FastAPI application entry point, configuration, and CORS setup
 - SQLAlchemy 2.x + SQLite database engine, `Base`, and managed `get_db` session dependency
 - `GET /api/health` endpoint with database connectivity verification
-- Minimal React + TypeScript + Vite landing page connected to `/api/health`
-- `.gitignore` and `.env.example` templates
+- **Phase 2:** Authoritative 20-indicator privacy self-assessment questionnaire (`GET /api/questionnaire`) organized into 4 sections (Profile & personal information, Content & audience controls, Account security awareness, Content & social exposure)
+- **Phase 2:** Strict server-side & client-side validation (`POST /api/assessments`) and SQLite persistence (`assessments` table)
+- **Phase 2:** Assessment retrieval endpoint (`GET /api/assessments/{assessment_id}`)
+- **Phase 2:** Permanent assessment deletion endpoint (`DELETE /api/assessments/{assessment_id}`): returns `204 No Content` on success or `404 Not Found` for an unknown assessment ID. Deletion is permanent.
+- **Phase 2:** Accessible React questionnaire UI with section navigation, progress bar, review screen, submission confirmation, and permanent deletion confirmation
+- **Phase 2:** Automated Pytest backend suite and Vitest frontend suite
+
+> **Disclaimer:** This is a self-reported educational assessment, not a guarantee of account compromise or safety. This local educational application has no authentication or multi-user ownership controls; anyone with an assessment ID who can access the API can retrieve or delete that assessment.
+
+### Testing Commands
+
+```powershell
+# Backend tests (Pytest)
+backend\.venv\Scripts\pytest.exe backend\tests -v
+
+# Frontend tests (Vitest)
+npm --prefix frontend test
+```
 
 ### Not Yet Implemented (Planned for Later Phases)
-- Privacy assessment questionnaire & validation rules
-- Privacy feature extraction
 - Risk scoring algorithms & risk classification
 - Recommendation engine
 - Full React dashboard & assessment history

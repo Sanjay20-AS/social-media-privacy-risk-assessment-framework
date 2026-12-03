@@ -1,0 +1,94 @@
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy.orm import Session
+
+from app.database.session import get_db
+from app.schemas.assessment import (
+    AssessmentCreateRequest,
+    AssessmentResponseSchema,
+    QuestionnaireResponseSchema,
+)
+from app.services.assessment_service import (
+    create_assessment,
+    delete_assessment_by_id,
+    get_assessment_by_id,
+    get_questionnaire_data,
+)
+
+router = APIRouter(tags=["assessments"])
+
+
+@router.get(
+    "/questionnaire",
+    response_model=QuestionnaireResponseSchema,
+    summary="Get privacy self-assessment questionnaire",
+)
+def get_questionnaire() -> dict[str, object]:
+    """Return the authoritative 20-indicator privacy questionnaire."""
+    return get_questionnaire_data()
+
+
+@router.post(
+    "/assessments",
+    response_model=AssessmentResponseSchema,
+    status_code=status.HTTP_201_CREATED,
+    summary="Submit completed privacy assessment",
+)
+def submit_assessment(
+    payload: AssessmentCreateRequest,
+    db: Session = Depends(get_db),
+) -> AssessmentResponseSchema:
+    """Validate and save a completed 20-question categorical assessment."""
+    try:
+        assessment = create_assessment(db, payload.responses)
+        return AssessmentResponseSchema.model_validate(assessment)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to save assessment at this time.",
+        )
+
+
+@router.get(
+    "/assessments/{assessment_id}",
+    response_model=AssessmentResponseSchema,
+    summary="Retrieve a saved privacy assessment",
+)
+def read_assessment(
+    assessment_id: str,
+    db: Session = Depends(get_db),
+) -> AssessmentResponseSchema:
+    """Retrieve a previously submitted assessment by its identifier."""
+    assessment = get_assessment_by_id(db, assessment_id)
+    if assessment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found.",
+        )
+    return AssessmentResponseSchema.model_validate(assessment)
+
+
+@router.delete(
+    "/assessments/{assessment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a saved privacy assessment",
+)
+def delete_assessment(
+    assessment_id: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    """Permanently delete a saved assessment record by its identifier."""
+    try:
+        deleted = delete_assessment_by_id(db, assessment_id)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to delete assessment at this time.",
+        )
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found.",
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
