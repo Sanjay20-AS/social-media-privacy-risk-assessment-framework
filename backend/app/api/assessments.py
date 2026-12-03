@@ -7,6 +7,7 @@ from app.schemas.assessment import (
     AssessmentResponseSchema,
     NormalizedAssessmentResponseSchema,
     QuestionnaireResponseSchema,
+    ScoringResponseSchema,
 )
 from app.services.assessment_service import (
     create_assessment,
@@ -15,6 +16,7 @@ from app.services.assessment_service import (
     get_questionnaire_data,
 )
 from app.services.normalization_service import normalize_assessment_responses
+from app.services.scoring_service import calculate_assessment_risk
 
 router = APIRouter(tags=["assessments"])
 
@@ -127,4 +129,39 @@ def normalize_assessment(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to normalize assessment at this time.",
+        )
+
+
+@router.post(
+    "/assessments/{assessment_id}/score",
+    response_model=ScoringResponseSchema,
+    summary="Calculate risk score for a saved privacy assessment",
+)
+def score_assessment(
+    assessment_id: str,
+    db: Session = Depends(get_db),
+) -> ScoringResponseSchema:
+    """Retrieve a saved assessment, normalize its responses, and calculate risk scores."""
+    assessment = get_assessment_by_id(db, assessment_id)
+    if assessment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found.",
+        )
+    try:
+        normalized = normalize_assessment_responses(
+            assessment.responses,
+            assessment_id=assessment.id,
+        )
+        scored = calculate_assessment_risk(normalized)
+        return ScoringResponseSchema(**scored)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to score assessment at this time.",
         )

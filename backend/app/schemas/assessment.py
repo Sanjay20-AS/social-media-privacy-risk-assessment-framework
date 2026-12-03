@@ -75,3 +75,23 @@ class NormalizedAssessmentResponseSchema(BaseModel):
     categories: dict[str, dict[str, str]]
     normalized_responses: dict[str, str]
     total_questions: int
+
+
+class IndicatorContributionSchema(BaseModel):
+    question_id: str
+    normalized_answer: str
+    awarded_risk_points: float
+    maximum_risk_points: float
+    explanation: str
+
+
+class ScoringResponseSchema(BaseModel):
+    assessment_id: str | None = None
+    overall_score: int
+    risk_level: str
+    category_scores: dict[str, float]
+    category_weights: dict[str, int]
+    indicator_contributions: list[IndicatorContributionSchema]
+    unknown_answer_count: int
+    total_questions: int
+    explanation: str
